@@ -29,7 +29,7 @@ jobs:
           WORK="$RUNNER_TEMP/wgih-unpacked"
           STAGE="$RUNNER_TEMP/wgih-image-stage"
           mkdir -p "$WORK" "$STAGE"
-          unar -f -o "$WORK" "$GITHUB_WORKSPACE/Wgih.rar"
+          if ! unar -f -o "$WORK" "$GITHUB_WORKSPACE/Wgih.rar"; then echo "RAR reported an individual extraction error; keeping all files extracted successfully."; fi
           shopt -s nocaseglob
           while IFS= read -r -d '' file; do
             rel="${file#"$WORK"/}"
