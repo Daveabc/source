@@ -2,9 +2,9 @@ name: Optimize extracted WGIH photos
 
 on:
   push:
-    branches: [extracted-images]
+    branches: [main]
     paths:
-      - "OPTIMIZE_TRIGGER.txt"
+      - ".github/workflows/optimize-wgih-images.yml"
   workflow_dispatch:
 
 permissions:
