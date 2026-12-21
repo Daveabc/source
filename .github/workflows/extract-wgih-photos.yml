@@ -1,0 +1,67 @@
+name: Extract WGIH photo archive
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/extract-wgih-photos.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract-images:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out archive repository
+        uses: actions/checkout@v4
+
+      - name: Install RAR extractor
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unar
+
+      - name: Extract and stage image files
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORK="$RUNNER_TEMP/wgih-unpacked"
+          STAGE="$RUNNER_TEMP/wgih-image-stage"
+          mkdir -p "$WORK" "$STAGE"
+          unar -f -o "$WORK" "$GITHUB_WORKSPACE/Wgih.rar"
+          shopt -s nocaseglob
+          while IFS= read -r -d '' file; do
+            rel="${file#"$WORK"/}"
+            mkdir -p "$STAGE/$(dirname "$rel")"
+            cp "$file" "$STAGE/$rel"
+          done < <(find "$WORK" -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' -o -iname '*.gif' -o -iname '*.bmp' -o -iname '*.tif' -o -iname '*.tiff' -o -iname '*.heic' -o -iname '*.avif' \) -print0)
+          COUNT="$(find "$STAGE" -type f | wc -l)"
+          if [ "$COUNT" -eq 0 ]; then
+            echo "No supported image files were found in the archive."
+            exit 1
+          fi
+          {
+            echo "Extracted image inventory"
+            echo "Image count: $COUNT"
+            echo
+            find "$STAGE" -type f -printf '%P (%s bytes)\n' | sort
+          } > "$STAGE/IMAGE-MANIFEST.txt"
+          echo "Found $COUNT image files."
+          du -sh "$STAGE"
+
+      - name: Publish extracted images on a separate branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/wgih-image-stage"
+          git init
+          git checkout -b extracted-images
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Extract WGIH photo archive for review"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push --force origin extracted-images
