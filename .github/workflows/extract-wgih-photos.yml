@@ -20,7 +20,7 @@ jobs:
       - name: Install RAR extractor
         run: |
           sudo apt-get update
-          sudo apt-get install -y unar webp
+          sudo apt-get install -y unar webp libimage-exiftool-perl
 
       - name: Extract and stage image files
         shell: bash
@@ -48,10 +48,15 @@ jobs:
             find "$STAGE" -type f -printf '%P (%s bytes)\n' | sort
           } > "$STAGE/IMAGE-MANIFEST.txt"
           echo "Found $COUNT image files."
+          echo "Photo capture dates recorded in original image metadata:"
+          find "$STAGE" -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \) -print0 | while IFS= read -r -d '' photo; do
+            date_value="$(exiftool -s -s -s -DateTimeOriginal "$photo" || true)"
+            echo "$(basename "$photo"): ${date_value:-not recorded}"
+          done
           damaged="$STAGE/Wgih/News/Weixin Image_20261119104156_359_9.jpg"
           if [ -f "$damaged" ]; then
             # The uploaded RAR entry ends early; append the JPEG end marker so decoders can recover its visible image data.
-            printf '\\377\\331' >> "$damaged"
+            printf '\377\331' >> "$damaged"
           fi
           while IFS= read -r -d '' file; do
             out="${file%.*}.webp"
