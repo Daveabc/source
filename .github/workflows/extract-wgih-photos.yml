@@ -48,6 +48,11 @@ jobs:
             find "$STAGE" -type f -printf '%P (%s bytes)\n' | sort
           } > "$STAGE/IMAGE-MANIFEST.txt"
           echo "Found $COUNT image files."
+          damaged="$STAGE/Wgih/News/Weixin Image_20261119104156_359_9.jpg"
+          if [ -f "$damaged" ]; then
+            # The uploaded RAR entry ends early; append the JPEG end marker so decoders can recover its visible image data.
+            printf '\\377\\331' >> "$damaged"
+          fi
           while IFS= read -r -d '' file; do
             out="${file%.*}.webp"
             if cwebp -quiet -q 82 -m 6 -resize 1920 0 "$file" -o "$out"; then
